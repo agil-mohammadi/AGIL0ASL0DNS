@@ -1,0 +1,39 @@
+name: Build and Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q AgilDNS.zip
+      - name: Save repo name
+        run: |
+          mkdir -p AgilDNS/app/src/main/assets
+          echo -n "${{ github.repository }}" > AgilDNS/app/src/main/assets/repo.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.5
+      - run: gradle assembleDebug
+        working-directory: AgilDNS
+      - name: Get version
+        id: v
+        run: echo "ver=$(grep -oP 'versionName = "\K[^"]+' AgilDNS/app/build.gradle.kts)" >> $GITHUB_OUTPUT
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.ver }}
+          name: AGIL DNS ${{ steps.v.outputs.ver }}
+          files: AgilDNS/app/build/outputs/apk/debug/*.apk
+          make_latest: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AGIL-DNS-apk
+          path: AgilDNS/app/build/outputs/apk/debug/*.apk
